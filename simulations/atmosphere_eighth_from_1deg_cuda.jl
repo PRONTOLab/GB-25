@@ -30,7 +30,7 @@ using CUDA
 using Breeze
 using Breeze: AtmosphereModel, CompressibleDynamics, ExplicitTimeStepping
 using Breeze: BulkDrag, BulkSensibleHeatFlux, BulkVaporFlux
-using Breeze.AtmosphereModels: dynamics_density
+using Breeze.AtmosphereModels: continuity_density
 using Breeze.Microphysics: NonEquilibriumCloudFormation
 using CloudMicrophysics  # triggers BreezeCloudMicrophysicsExt extension load
 
@@ -159,7 +159,7 @@ function load_ic_from_file_vanilla!(model, path::String; H = 30e3)
     FT   = eltype(grid)
 
     pairs = Any[
-        (FT.(ρ_data),   dynamics_density(model.dynamics)),
+        (FT.(ρ_data),   continuity_density(model.dynamics)),
         (FT.(ρu_data),  model.momentum.ρu),
         (FT.(ρv_data),  model.momentum.ρv),
         (FT.(ρw_data),  model.momentum.ρw),
@@ -259,7 +259,7 @@ end
 # ═══════════════════════════════════════════════════════════════════════════
 
 function save_state!(model, path)
-    ρ_field   = dynamics_density(model.dynamics)
+    ρ_field   = continuity_density(model.dynamics)
     ρu_field  = model.momentum.ρu
     ρv_field  = model.momentum.ρv
     ρw_field  = model.momentum.ρw
@@ -284,7 +284,7 @@ end
 # Cheap GPU-side NaN check on the model's prognostic fields. Allocates
 # a single Bool per field, doesn't transfer the whole field to host.
 function any_nan(model)
-    fields = (dynamics_density(model.dynamics),
+    fields = (continuity_density(model.dynamics),
               model.momentum.ρu, model.momentum.ρv, model.momentum.ρw,
               model.formulation.potential_temperature_density,
               model.moisture_density)

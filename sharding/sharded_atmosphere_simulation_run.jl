@@ -5,7 +5,7 @@ ENV["JULIA_DEBUG"] = "Reactant_jll,Reactant"
 
 using GordonBell25
 using GordonBell25: first_time_step!, time_step!, loop!, factors, is_distributed_env_present
-using Breeze.AtmosphereModels: dynamics_density
+using Breeze.AtmosphereModels: continuity_density
 using Oceananigans.TimeSteppers: update_state!
 using Oceananigans
 
@@ -114,7 +114,7 @@ end
 function local_nan_check(rank, label, model)
     @info "[$rank] NaN check: $label" now(UTC)
     for (name, field) in [
-        ("ρ",   dynamics_density(model.dynamics)),
+        ("ρ",   continuity_density(model.dynamics)),
         ("ρu",  model.momentum.ρu),
         ("ρv",  model.momentum.ρv),
         ("ρw",  model.momentum.ρw),
