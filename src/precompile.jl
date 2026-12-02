@@ -11,11 +11,10 @@ using Oceananigans.TimeSteppers:
     ab2_step!,
     cache_previous_tendencies!
 
-using Oceananigans.Grids:
+using Oceananigans.Utils:
     get_active_cells_map
 
 using Oceananigans.Models.HydrostaticFreeSurfaceModels:
-    mask_immersed_model_fields!,
     compute_closure_fields!,
     compute_hydrostatic_momentum_tendencies!,
     compute_momentum_tendencies!,

@@ -14,9 +14,9 @@
 using KernelAbstractions: @kernel, @index
 using Breeze
 using Breeze: AtmosphereModel, CompressibleDynamics, ExplicitTimeStepping,
-              SplitExplicitTimeDiscretization, PressureProjectionDamping
+              SplitExplicitTimeDiscretization
 using Breeze: BulkDrag, BulkSensibleHeatFlux, BulkVaporFlux
-using Breeze.AtmosphereModels: dynamics_density, specific_prognostic_moisture
+using Breeze.AtmosphereModels: continuity_density, total_density, specific_prognostic_moisture
 using Breeze.Microphysics: NonEquilibriumCloudFormation, BulkMicrophysics
 using Oceananigans.Coriolis: HydrostaticSphericalCoriolis
 using Oceananigans.BoundaryConditions: FieldBoundaryConditions
@@ -264,7 +264,7 @@ function _set_moist_baroclinic_wave!(model)
     grid = model.grid
     arch = grid.architecture
 
-    ρ  = dynamics_density(model.dynamics)
+    ρ  = total_density(model.dynamics)
     θ  = model.formulation.potential_temperature
     qv = specific_prognostic_moisture(model)
     u  = model.velocities.u
@@ -284,6 +284,28 @@ function _set_moist_baroclinic_wave!(model)
     ρqv = model.moisture_density
     parent(ρqv) .= parent(ρ) .* parent(qv)
 
+    set_dry_density_from_total!(model)
+
+    return nothing
+end
+
+"""
+    set_dry_density_from_total!(model)
+
+Breeze ≥ 0.15 compressible dynamics evolves the dry density `ρᵈ` and diagnoses
+the total density `ρ = ρᵈ + ρqᵛ + Σ ρqᶜ`. Our initial conditions (analytic and
+from file) are written in terms of the total density, so after filling
+`total_density(model.dynamics)` and the moisture densities, derive `ρᵈ` from them.
+"""
+function set_dry_density_from_total!(model)
+    ρ  = total_density(model.dynamics)
+    ρᵈ = continuity_density(model.dynamics)
+    parent(ρᵈ) .= parent(ρ) .- parent(model.moisture_density)
+    for name in (:ρqᶜˡ, :ρqᶜⁱ, :ρqʳ, :ρqˢ)
+        if haskey(model.microphysical_fields, name)
+            parent(ρᵈ) .-= parent(model.microphysical_fields[name])
+        end
+    end
     return nothing
 end
 
@@ -375,7 +397,7 @@ function moist_baroclinic_wave_model(arch;
 
     dynamics = CompressibleDynamics(
         time_discretization;
-        surface_pressure = p_ref,
+        base_pressure = p_ref,
         reference_potential_temperature = theta_reference,
     )
 
@@ -441,14 +463,14 @@ function moist_baroclinic_wave_model(arch;
     boundary_conditions = if with_surface_fluxes
         Cᴰ = 1e-3   # constant bulk exchange coefficient
         Uᵍ = 1e-2   # gustiness [m/s]
-        T₀ = (λ, φ) -> surface_temperature(λ, φ) + sst_anomaly
+        T₀ = (λ, φ, t) -> surface_temperature(λ, φ) + sst_anomaly  # Breeze ≥ 0.15 passes (x, y, t)
 
         ρu_bcs = FieldBoundaryConditions(bottom = BulkDrag(coefficient=Cᴰ, gustiness=Uᵍ, surface_temperature=T₀))
         ρv_bcs = FieldBoundaryConditions(bottom = BulkDrag(coefficient=Cᴰ, gustiness=Uᵍ, surface_temperature=T₀))
-        ρe_bcs = FieldBoundaryConditions(bottom = BulkSensibleHeatFlux(coefficient=Cᴰ, gustiness=Uᵍ, surface_temperature=T₀))
+        ρE_bcs = FieldBoundaryConditions(bottom = BulkSensibleHeatFlux(coefficient=Cᴰ, gustiness=Uᵍ, surface_temperature=T₀))
         ρqᵛ_bcs = FieldBoundaryConditions(bottom = BulkVaporFlux(coefficient=Cᴰ, gustiness=Uᵍ, surface_temperature=T₀))
 
-        (; ρu=ρu_bcs, ρv=ρv_bcs, ρe=ρe_bcs, ρqᵛ=ρqᵛ_bcs)
+        (; ρu=ρu_bcs, ρv=ρv_bcs, ρE=ρE_bcs, ρqᵛ=ρqᵛ_bcs)
     else
         NamedTuple()
     end
@@ -467,6 +489,12 @@ function moist_baroclinic_wave_model(arch;
             set_moist_baroclinic_wave_from_file!(model, initial_conditions_path; H = H, interpolation_type)
         else
             set_moist_baroclinic_wave_from_file_vanilla!(model, initial_conditions_path; H = H, interpolation_type)
+        end
+        # IC files store the total density; derive the prognostic dry density.
+        if grid_arch isa ReactantState || grid_arch isa ShardedDistributedArch
+            @jit raise=true set_dry_density_from_total!(model)
+        else
+            set_dry_density_from_total!(model)
         end
     end
 
@@ -518,7 +546,7 @@ function set_moist_baroclinic_wave_from_file!(model, path::String; H = 30e3, int
     FT   = eltype(grid)
 
     pairs = [
-        (ρ_data,   dynamics_density(model.dynamics)),
+        (ρ_data,   total_density(model.dynamics)),
         (ρu_data,  model.momentum.ρu),
         (ρv_data,  model.momentum.ρv),
         (ρw_data,  model.momentum.ρw),
@@ -624,7 +652,7 @@ function set_moist_baroclinic_wave_from_file_vanilla!(model, path::String; H = 3
     FT   = eltype(grid)
 
     pairs = [
-        (ρ_data,   dynamics_density(model.dynamics)),
+        (ρ_data,   total_density(model.dynamics)),
         (ρu_data,  model.momentum.ρu),
         (ρv_data,  model.momentum.ρv),
         (ρw_data,  model.momentum.ρw),
