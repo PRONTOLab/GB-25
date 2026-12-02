@@ -18,7 +18,7 @@ using GordonBell25
 using GordonBell25: factors, is_distributed_env_present
 using Breeze
 using Breeze: AtmosphereModel, CompressibleDynamics
-using Breeze.AtmosphereModels: dynamics_density
+using Breeze.AtmosphereModels: continuity_density
 using Oceananigans
 using Oceananigans.Architectures: ReactantState
 using Oceananigans.Fields: interior

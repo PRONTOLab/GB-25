@@ -16,7 +16,7 @@ using Dates
 using JLD2
 using Oceananigans
 using Oceananigans.Architectures: CPU
-using Breeze.AtmosphereModels: dynamics_density
+using Breeze.AtmosphereModels: continuity_density
 using GordonBell25
 
 Oceananigans.defaults.FloatType = Float32
@@ -37,7 +37,7 @@ model = GordonBell25.moist_baroclinic_wave_model(arch;
                                                  halo = (8, 8, 8))
 
 @info "Snapshotting analytic IC fields"
-ρ   = Array(interior(dynamics_density(model.dynamics)))
+ρ   = Array(interior(continuity_density(model.dynamics)))
 ρu  = Array(interior(model.momentum.ρu))
 ρv  = Array(interior(model.momentum.ρv))
 ρw  = Array(interior(model.momentum.ρw))

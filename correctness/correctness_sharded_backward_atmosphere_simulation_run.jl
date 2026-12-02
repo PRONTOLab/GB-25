@@ -21,7 +21,7 @@ ENV["JULIA_DEBUG"] = "Reactant_jll,Reactant"
 using GordonBell25
 using GordonBell25: factors, is_distributed_env_present
 using Breeze
-using Breeze.AtmosphereModels: dynamics_density
+using Breeze.AtmosphereModels: continuity_density
 using Oceananigans
 using Oceananigans.TimeSteppers: update_state!
 using Oceananigans.Architectures: ReactantState
@@ -201,7 +201,7 @@ else
 end
 
 grad_fields = [
-    ("dρ",   dynamics_density(dmodel.dynamics)),
+    ("dρ",   continuity_density(dmodel.dynamics)),
     ("dρu",  dmodel.momentum.ρu),
     ("dρv",  dmodel.momentum.ρv),
     ("dρw",  dmodel.momentum.ρw),
